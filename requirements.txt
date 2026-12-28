@@ -1,0 +1,28 @@
+# ============================================================
+# 短剧采集发布控制台 · 第三方依赖清单
+# 安装：python -m pip install -r requirements.txt
+# 环境：Python 3.11+（3.10 及以上亦可）
+# ============================================================
+
+# --- Web 服务 ---
+fastapi>=0.111,<1.0          # HTTP 接口框架（路由 / 参数校验 / 自动文档）
+uvicorn[standard]>=0.30,<1.0 # ASGI 服务器（含 httptools / uvloop 等加速组件）
+
+# --- 网络请求 ---
+httpx[http2]>=0.27,<1.0      # 异步 HTTP 客户端（抓取、下载、HLS 代理）
+curl-cffi>=0.7.0             # 浏览器 TLS 指纹模拟（Cloudflare 站点封面/页面兜底）
+yt-dlp>=2026.1.1             # YouTube / Dailymotion 转载源解析与下载
+
+# --- 抓取解析 ---
+beautifulsoup4>=4.12         # HTML 解析
+lxml>=5.2                    # BeautifulSoup 的高速解析后端
+
+# --- 下载与加密 ---
+cryptography>=42.0           # HLS AES-128-CBC 分片解密
+
+# --- 定时任务 ---
+APScheduler>=3.10,<4.0       # 每日定时抓取（cron 触发器）
+tzdata>=2024.1               # IANA 时区数据库（Windows 上 zoneinfo 需要）
+
+# --- 其他 ---
+python-dotenv>=1.0           # 可选：从 .env 读取环境变量

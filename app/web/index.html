@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>短剧采集发布控制台</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261226a">
+  <script src="/static/vendor/hls.min.js" onerror="window.__hlsFailed=true"></script>
+</head>
+<body>
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">S</div>
+      <div>
+        <div class="brand-name">ShortDrama Studio</div>
+        <div class="brand-sub">短剧采集 · 发布控制台</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="dramas"><span class="nav-ico">▤</span>剧库</button>
+      <button class="nav-item" data-view="link"><span class="nav-ico">🔗</span>链接解析</button>
+      <button class="nav-item" data-view="downloads"><span class="nav-ico">⇩</span>下载任务<span class="nav-badge" id="nav-task-badge" hidden>0</span></button>
+      <button class="nav-item" data-view="publish"><span class="nav-ico">◈</span>发布配置</button>
+      <button class="nav-item" data-view="settings"><span class="nav-ico">⚙</span>定时与平台</button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-card">
+        <div class="side-card-title">下次自动刷新</div>
+        <div class="side-card-value" id="side-next-run">--</div>
+        <div class="side-card-sub" id="side-schedule-sub">每天 09:00</div>
+      </div>
+      <div class="side-status">
+        <span class="dot" id="dot-ffmpeg"></span><span id="txt-ffmpeg">ffmpeg 检测中…</span>
+      </div>
+      <div class="side-status">
+        <span class="dot" id="dot-crawler"></span><span id="txt-crawler">抓取器空闲</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 主区域 -->
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">剧库</h1>
+        <p id="page-desc" class="page-desc">已抓取的新剧、封面、简介、分集与下载状态</p>
+      </div>
+      <div class="topbar-actions">
+        <span class="last-crawl" id="last-crawl">尚未抓取</span>
+        <button class="btn btn-ghost" id="btn-goto-link">🔗 链接解析下载</button>
+        <button class="btn btn-primary" id="btn-refresh-now">⟳ 立即刷新新剧</button>
+      </div>
+    </header>
+
+    <!-- 剧库 -->
+    <section class="view active" id="view-dramas">
+      <div class="stats">
+        <div class="stat"><div class="stat-label">剧库总数</div><div class="stat-value" id="stat-total">0</div><div class="stat-sub" id="stat-total-sub">全部平台</div></div>
+        <div class="stat"><div class="stat-label">今日新增</div><div class="stat-value accent" id="stat-today">0</div><div class="stat-sub">按首次入库时间</div></div>
+        <div class="stat"><div class="stat-label">已下载分集</div><div class="stat-value" id="stat-done">0</div><div class="stat-sub" id="stat-done-sub">待下载 0 · 无法下载 0</div></div>
+        <div class="stat"><div class="stat-label">进行中任务</div><div class="stat-value" id="stat-tasks">0</div><div class="stat-sub" id="stat-tasks-sub">下载队列</div></div>
+      </div>
+      <div class="toolbar">
+        <div class="search-box"><span>⌕</span><input id="filter-q" placeholder="搜索剧名、标签、简介…"></div>
+        <select id="filter-platform"><option value="">全部平台</option></select>
+        <select id="filter-origin" title="ONShort 聚合收录的源平台" hidden><option value="">全部源平台（ONShort）</option></select>
+        <select id="filter-country"><option value="">全部国家</option></select>
+        <select id="filter-sort">
+          <option value="newest">最新入库</option>
+          <option value="release">上线时间</option>
+          <option value="episodes">集数最多</option>
+          <option value="title">剧名 A-Z</option>
+        </select>
+        <button class="btn btn-ghost" id="btn-filter-reset">重置</button>
+        <button class="btn btn-ghost" id="btn-backfill-dates" title="重新抓取缺少上线日期的剧目详情并回填日期">补全上线日期</button>
+        <button class="btn btn-ghost" id="btn-clear-library" title="批量清除已爬取的剧目（可清理本地文件）">🧹 清除剧目</button>
+      </div>
+      <div class="clear-lib-panel" id="clear-library-panel" hidden>
+        <div class="clear-lib-head">
+          <strong>清除已爬取的剧目</strong>
+          <span class="hint">会删除剧库记录及其分集/发布记录/下载任务；删除后不可恢复，请先确认范围。</span>
+        </div>
+        <div class="clear-lib-scopes">
+          <label class="check"><input type="radio" name="clear-scope" value="filtered" checked><span>仅当前筛选结果（<b id="clear-count-filtered">–</b> 部）</span></label>
+          <label class="check"><input type="radio" name="clear-scope" value="undownloaded"><span>未下载任何分集的剧（<b id="clear-count-undownloaded">–</b> 部）</span></label>
+          <label class="check"><input type="radio" name="clear-scope" value="all"><span>全部剧目（<b id="clear-count-all">–</b> 部）</span></label>
+        </div>
+        <div class="clear-lib-opts">
+          <label class="check"><input type="checkbox" id="clear-delete-files"><span>同时删除本地剧文件夹（视频、简介、封面；被其他剧目共用的目录会保留）</span></label>
+          <label class="check"><input type="checkbox" id="clear-delete-covers" checked><span>同时删除封面缓存（data/covers；列表封面会随之失效）</span></label>
+        </div>
+        <div class="row-gap" style="margin-top:10px">
+          <button class="btn btn-danger" id="btn-clear-library-confirm">确认清除</button>
+          <button class="btn btn-ghost" id="btn-clear-library-refresh">刷新数量</button>
+          <button class="btn btn-ghost" id="btn-clear-library-cancel">收起</button>
+          <span class="hint" id="clear-library-hint"></span>
+        </div>
+      </div>
+      <div id="platform-cap-legend" class="cap-legend" hidden></div>
+      <div id="drama-grid" class="drama-grid"></div>
+      <div id="drama-empty" class="empty" hidden>
+        <div class="empty-ico">🎬</div>
+        <div class="empty-title">剧库还是空的</div>
+        <div class="empty-desc">点击右上角「立即刷新新剧」抓取一轮，或到「定时与平台」里检查平台状态。</div>
+      </div>
+      <div class="pager" id="pager"></div>
+    </section>
+
+    <!-- 链接解析下载 -->
+    <section class="view" id="view-link">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>单链接解析 · 直接下载</h2>
+            <p class="panel-sub">粘贴一部剧的详情页链接（支持 ONShort / NetShort / ShortMax / ReelShort / GoodShort / MoboRels / FlickReels），解析全集并可直接下载到指定路径；ONShort 链接会自动标注收录自哪个源平台。</p>
+          </div>
+        </div>
+        <div class="link-form">
+          <label class="field full">
+            <span>剧集链接（可整段粘贴分享文案，会自动提取其中的链接）</span>
+            <input type="text" id="link-url" placeholder="粘贴剧集详情页链接，例如 https://onshort.net/剧名/ 或 https://www.shortdramatv.net/series/剧名-slug 或 https://dramagas.com/en/series/剧名-slug">
+          </label>
+          <label class="field full">
+            <span>保存根目录（可选；留空使用默认下载根目录。实际保存在「该目录\剧名\」，如 D:\ShortDramas\剧名\01.mp4）</span>
+            <input type="text" id="link-download-dir" placeholder="例如 D:\ShortDramas（会自动新建「剧名」子文件夹）">
+          </label>
+          <div class="row-gap">
+            <button class="btn btn-primary" id="btn-link-download">⚡ 解析并直接下载</button>
+            <button class="btn btn-ghost" id="btn-link-parse">仅解析预览</button>
+            <span class="hint" id="link-hint">解析结果会自动加入剧库；之后也可在剧库中再次下载或预览分集。</span>
+          </div>
+        </div>
+        <div id="link-result" class="link-result" hidden></div>
+      </div>
+    </section>
+
+    <!-- 下载任务 -->
+    <section class="view" id="view-downloads">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>下载任务</h2><p class="panel-sub">按整剧下载可播放分集；会员/付费或源站不提供播放源的分集自动跳过，全剧未下齐（含简介封面）即标记为失败项目，可重试或清除。</p></div>
+          <div class="row-gap">
+            <button class="btn btn-primary" id="btn-toggle-pause">暂停下载任务</button>
+            <button class="btn btn-ghost" id="btn-retry-failed">重试失败项目</button>
+            <button class="btn btn-ghost" id="btn-clear-failed">清除失败项目</button>
+            <button class="btn btn-ghost" id="btn-cancel-duplicates">取消重复任务</button>
+            <button class="btn btn-ghost" id="btn-task-download-dir">自定义下载目录</button>
+            <button class="btn btn-ghost" id="btn-download-tuning" title="调整同时下载剧目数、每部剧分集并发、每集分片并发，保存后立即生效">下载数量设置</button>
+            <button class="btn btn-ghost" id="btn-reload-tasks">刷新列表</button>
+          </div>
+        </div>
+        <div class="dl-root-bar">
+          <span>当前下载根目录：<strong id="task-root-dir-label">默认目录（data\downloads）</strong></span>
+          <span class="hint">文件夹名 = 每部剧自己的真实剧名。例如剧《She Knew My Name》→ 根目录\She Knew My Name\01.mp4、简介.txt、cover.jpg</span>
+        </div>
+        <div class="dl-pause-bar" id="dl-pause-bar" hidden>
+          <span>⏸ 下载已暂停：正在下载的任务已停在当前分集并保留进度，排队任务不会启动。点击右上角「重启所有下载任务」继续。</span>
+        </div>
+        <div class="dl-root-panel" id="task-dir-panel" hidden>
+          <label class="field full">
+            <span>自定义下载根目录（只填盘符/上级文件夹，不用带剧名；留空恢复默认 data\downloads）</span>
+            <input type="text" id="task-root-dir-input" placeholder="例如 D:\ShortDramaDownloads（剧《She Knew My Name》会自动存到 D:\ShortDramaDownloads\She Knew My Name\）">
+          </label>
+          <div class="row-gap" style="margin-top:10px">
+            <button class="btn btn-primary" id="btn-save-task-dir">保存目录</button>
+            <button class="btn btn-ghost" id="btn-reset-task-dir">恢复默认</button>
+            <span class="hint" id="task-dir-hint">保存后新发起的下载立即生效</span>
+          </div>
+        </div>
+        <div class="dl-root-panel" id="download-tuning-panel" hidden>
+          <div class="tuning-grid">
+            <label class="field"><span>同时下载剧目数（1–16）</span><input type="number" id="tuning-download-concurrency" min="1" max="16" step="1"></label>
+            <label class="field"><span>每部剧同时下载分集数（1–12）</span><input type="number" id="tuning-episode-concurrency" min="1" max="12" step="1"></label>
+            <label class="field"><span>每集分片并发数（1–64）</span><input type="number" id="tuning-segment-concurrency" min="1" max="64" step="1"></label>
+          </div>
+          <div class="row-gap" style="margin-top:10px">
+            <button class="btn btn-primary" id="btn-save-download-tuning">保存并立即生效</button>
+            <button class="btn btn-ghost" id="btn-reset-download-tuning">恢复默认（4 / 2 / 12）</button>
+            <span class="hint" id="download-tuning-hint">保存后正在下载与排队中的任务都会按新数量立即调度，无需重启。</span>
+          </div>
+        </div>
+        <div id="task-list" class="task-list"></div>
+        <div id="task-empty" class="empty small" hidden><div class="empty-ico">⇩</div><div class="empty-title">还没有下载任务</div><div class="empty-desc">在剧库里打开任意一部剧，点击「下载全集」。</div></div>
+      </div>
+    </section>
+
+    <!-- 发布配置 -->
+    <section class="view" id="view-publish">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>发布配置 · <span id="pub-target">DramaTV</span></h2>
+            <p class="panel-sub">每部剧按国家站点维护发布状态：<b>待发布</b>（已生成发布包）/ <b>已发布</b> / <b>失败</b>。</p>
+          </div>
+          <div class="row-gap">
+            <button class="btn btn-ghost" id="btn-pub-refresh">刷新</button>
+            <button class="btn btn-primary" id="btn-pub-all">生成发布包并按国家标记待发布</button>
+          </div>
+        </div>
+        <div class="pub-summary" id="pub-summary"></div>
+        <div class="country-grid" id="country-grid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div><h2>目标平台接口</h2><p class="panel-sub">默认使用「导出发布包 + 人工上传」；如果目标平台提供发布 API，可切换为 http 直推。</p></div></div>
+        <form id="pub-form" class="form-grid">
+          <label class="field"><span>发布模式</span>
+            <select name="mode"><option value="export">导出发布包（export）</option><option value="http">接口直推（http）</option></select>
+          </label>
+          <label class="field"><span>API Base URL</span><input name="api_base_url" placeholder="https://your-platform.com"></label>
+          <label class="field"><span>发布接口路径</span><input name="publish_endpoint" placeholder="/api/content/publish"></label>
+          <label class="field"><span>Token 请求头名</span><input name="token_header" placeholder="Authorization"></label>
+          <label class="field"><span>API Token</span><input name="api_token" type="password" placeholder="留空表示无需鉴权"></label>
+          <label class="field"><span>超时（秒）</span><input name="timeout" type="number" min="5" max="300"></label>
+          <div class="field full form-actions">
+            <button type="submit" class="btn btn-primary">保存发布设置</button>
+            <span class="hint" id="pub-hint"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 定时与平台 -->
+    <section class="view" id="view-settings">
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-head"><div><h2>每日定时刷新</h2><p class="panel-sub">到点自动抓取各平台新剧 → 入库 → （可选）自动发布 / 自动下载。</p></div></div>
+          <form id="schedule-form" class="form-grid">
+            <label class="field"><span>每天刷新时间</span><input type="time" name="daily_time" required></label>
+            <label class="field"><span>时区</span>
+              <select name="timezone">
+                <option value="Asia/Shanghai">Asia/Shanghai（北京时间）</option>
+                <option value="Asia/Tokyo">Asia/Tokyo</option>
+                <option value="Asia/Bangkok">Asia/Bangkok</option>
+                <option value="America/Los_Angeles">America/Los_Angeles</option>
+                <option value="America/New_York">America/New_York</option>
+                <option value="Europe/London">Europe/London</option>
+                <option value="UTC">UTC</option>
+              </select>
+            </label>
+            <label class="field"><span>抓取最近 N 天上线的剧</span><input type="number" name="crawl_days" min="0" max="365"></label>
+            <label class="field"><span>单平台每次最多处理（部）</span><input type="number" name="per_platform_limit" min="1" max="200"></label>
+            <label class="check full"><input type="checkbox" name="auto_publish"><span>抓取完成后自动生成发布包 / 推送目标平台</span></label>
+            <label class="check full"><input type="checkbox" name="auto_download"><span>抓取完成后自动下载新剧的可播放分集</span></label>
+            <div class="field full form-actions">
+              <button type="submit" class="btn btn-primary">保存定时设置</button>
+              <span class="hint" id="schedule-hint"></span>
+            </div>
+          </form>
+          <div class="next-run-box">
+            <div><div class="label">下次自动执行</div><div class="value" id="next-run-display">--</div></div>
+            <button class="btn btn-ghost" id="btn-run-now">立即执行一次</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div><h2>下载与网络</h2><p class="panel-sub">HLS 分片并发下载，ffmpeg 自动合并为 MP4。</p></div></div>
+          <form id="download-form" class="form-grid">
+            <label class="field"><span>清晰度偏好</span>
+              <select name="quality"><option value="best">最高画质</option><option value="1080">1080P</option><option value="720">720P</option><option value="480">480P</option></select>
+            </label>
+            <label class="field"><span>同时下载的剧目任务数（1–16）</span><input type="number" name="download_concurrency" min="1" max="16"></label>
+            <label class="field"><span>每部剧同时下载分集数（1–12）</span><input type="number" name="episode_concurrency" min="1" max="12"></label>
+            <label class="field"><span>单集 HLS 分片并发数（1–64）</span><input type="number" name="segment_concurrency" min="1" max="64"></label>
+            <label class="field full"><span>默认下载根目录（留空使用 data\downloads；每部剧保存在其「剧名」子文件夹下）</span><input name="download_dir" placeholder="例如 D:\ShortDramaDownloads，各剧将保存在其「剧名」子文件夹下"></label>
+            <label class="field"><span>ffmpeg 路径（留空自动探测）</span><input name="ffmpeg_path" placeholder="D:\\project123\\data\\bin\\ffmpeg.exe"></label>
+            <label class="field full"><span>HTTP 代理（留空跟随系统）</span><input name="http_proxy" placeholder="http://127.0.0.1:7890"></label>
+            <div class="field full form-actions">
+              <button type="submit" class="btn btn-primary">保存下载设置</button>
+              <span class="hint" id="ffmpeg-hint"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>采集平台</h2><p class="panel-sub">绿色「已验证」为已实测真实接口；黄色「试验性」为按站点页面结构编写，站点改版时可在配置里微调。</p></div>
+          <button class="btn btn-ghost" id="btn-add-platform-tip">如何接入更多平台？</button>
+        </div>
+        <div id="platform-list" class="platform-list"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div><h2>抓取日志</h2><p class="panel-sub">每次手动 / 定时抓取的结果与各平台明细。</p></div><button class="btn btn-ghost" id="btn-reload-runs">刷新</button></div>
+        <div id="run-list" class="run-list"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 详情 / 预览弹窗 -->
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="modal-close">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+<script src="/static/app.js?v=20261226a"></script>
+</body>
+</html>

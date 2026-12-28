@@ -1,0 +1,2 @@
+# 兼容 "reqirements.txt" 拼写（少写一个 u）；真实内容见 requirements.txt
+-r requirements.txt

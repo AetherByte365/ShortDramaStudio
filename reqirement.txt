@@ -1,0 +1,2 @@
+# 兼容历史/手误拼写的依赖入口，真实版本约束见 requirements.txt
+-r requirements.txt

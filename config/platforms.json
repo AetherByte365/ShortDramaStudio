@@ -1,0 +1,16 @@
+[
+  {
+    "key": "dramabox",
+    "display_name": "DramaBox",
+    "country": "美国",
+    "base_url": "https://www.dramabox.com",
+    "entry_urls": ["https://www.dramabox.com/", "https://www.dramabox.com/new"],
+    "notes": "模板条目：默认关闭。DramaBox 官网 CloudFront 全站 WAF 403（直连与本机代理均被拦），网页版仅 15 秒试看，全集需 App / 金币解锁。",
+    "download_level": "unverified",
+    "download_badge": "403区域封锁·爬取不了",
+    "can_download_full": false,
+    "download_notice": "【当前网络爬取不了】实测（2026-12-23）www.dramabox.com 与 www.dramaboxdb.com 全部路径（含 robots.txt / /api/）直连与本机代理均返回 CloudFront 403 Request blocked；且网页版只提供 15 秒试看，完整剧集需在 App 内用金币 / 会员解锁。这是 config/platforms.json 通用模板，建议关闭开关以免定时任务空跑。",
+    "download_test_note": "2026-12-23 实测：入口页与所有探测路径 HTTP 403（CloudFront Request blocked），fetch_new=0，无法抓取与下载。",
+    "options": {}
+  }
+]
