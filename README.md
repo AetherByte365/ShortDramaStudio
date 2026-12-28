@@ -42,7 +42,7 @@
 ## 三、目录结构
 
 ```
-project123/
+ShortDramaStudio/
 ├─ main.py                   # 启动入口（Web 控制台 + 定时任务），支持 --host/--port/--no-browser/--reload
 ├─ start.bat                 # Windows 双击启动脚本（优先使用 .venv）
 ├─ requirements.txt          # 真实第三方依赖清单
@@ -93,7 +93,7 @@ project123/
 Windows PowerShell / cmd：
 
 ```bat
-cd /d D:\project123
+cd /d D:\ShortDramaStudio
 
 :: 1) 创建虚拟环境（已有 .venv 可跳过）
 python -m venv .venv
@@ -111,7 +111,7 @@ python -m venv .venv
 Linux / macOS：
 
 ```bash
-cd project123
+cd ShortDramaStudio
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
